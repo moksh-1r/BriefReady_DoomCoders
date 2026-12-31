@@ -2,7 +2,7 @@
 
 **Team:** Doom Coders (built for **MeetAndHack**)  
 **Repository:** [github.com/moksh-1r/BriefReady_DoomCoders](https://github.com/moksh-1r/BriefReady_DoomCoders)
-
+**Deployed Website:** (briefready-doomcoders.vercel.app)
 > Freelancers and small teams often receive vague requests like *"Build a modern website quickly."* Guessing missing details leads to unpaid rework and misaligned expectations. **BriefReady** turns pasted chats, emails, PDFs, or screenshots into clear, editable project briefs — without silently inventing facts.
 
 ---
@@ -98,16 +98,6 @@ npm run dev
 npm run build
 npm run preview
 ```
-
----
-
-## Deploying on Vercel
-
-1. Push this repository to GitHub and import it into Vercel (Vite preset is already configured in `vercel.json`).
-2. Add **Environment Variables** in Vercel → **Settings → Environment Variables**:
-   - `GEMINI_API_KEY`
-   - `GEMINI_MODEL` = `gemini-3.5-flash-lite`
-3. Deploy — `/api/health` and `/api/analyze` are served automatically as serverless functions.
 
 ---
 
