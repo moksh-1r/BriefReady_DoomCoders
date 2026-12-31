@@ -12,6 +12,7 @@ import {
 import { buildHighlightedSegments } from '../utils/textHighlight.js';
 import { formatFullBriefForCopy, formatQuestionsForCopy } from '../utils/formatExport.js';
 import { FollowUpSection } from './FollowUpSection.jsx';
+import { ReadinessMeter } from './ReadinessMeter.jsx';
 
 function SoftEditable({
   value,
@@ -314,6 +315,12 @@ export function BriefWorkspace({
             </span>
           </div>
         </div>
+
+        <ReadinessMeter
+          confirmedCount={brief.confirmed.length}
+          unclearCount={brief.unclear.length}
+          missingCount={brief.missing.length}
+        />
 
         <div className="neu-inset-deep rounded-3xl p-6 sm:p-8 text-base sm:text-lg leading-[2] text-[var(--fg)] whitespace-pre-wrap break-words">
           {segments.map((seg) => {
