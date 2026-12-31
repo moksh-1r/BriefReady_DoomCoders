@@ -6,13 +6,17 @@ import {
   CheckCircle2,
   Copy,
   HelpCircle,
+  Pencil,
   Plus,
+  Printer,
   Trash2,
 } from 'lucide-react';
 import { buildHighlightedSegments } from '../utils/textHighlight.js';
 import { formatFullBriefForCopy, formatQuestionsForCopy } from '../utils/formatExport.js';
+import { enrichQuestionsWithReferencePrompts } from '../utils/vagueTermReferencePrompts.js';
 import { FollowUpSection } from './FollowUpSection.jsx';
 import { ReadinessMeter } from './ReadinessMeter.jsx';
+import { VersionDiff } from './VersionDiff.jsx';
 
 function SoftEditable({
   value,
@@ -20,19 +24,21 @@ function SoftEditable({
   placeholder = 'Tap to edit…',
   className = '',
   multiline = false,
+  inputRef = null,
 }) {
   const ref = useRef(null);
+  const targetRef = inputRef || ref;
 
   useEffect(() => {
-    if (!multiline || !ref.current) return;
-    ref.current.style.height = 'auto';
-    ref.current.style.height = `${ref.current.scrollHeight}px`;
-  }, [value, multiline]);
+    if (!multiline || !targetRef.current) return;
+    targetRef.current.style.height = 'auto';
+    targetRef.current.style.height = `${targetRef.current.scrollHeight}px`;
+  }, [value, multiline, targetRef]);
 
   if (multiline) {
     return (
       <textarea
-        ref={ref}
+        ref={targetRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -44,6 +50,7 @@ function SoftEditable({
 
   return (
     <input
+      ref={targetRef}
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -73,10 +80,16 @@ export function BriefWorkspace({
   onSubmitFollowUp,
 }) {
   const [copiedKey, setCopiedKey] = useState(null);
+  const titleInputRef = useRef(null);
 
   const segments = useMemo(
     () => buildHighlightedSegments(brief.rawText, brief.confirmed, brief.unclear),
     [brief.rawText, brief.confirmed, brief.unclear],
+  );
+
+  const enrichedQuestions = useMemo(
+    () => enrichQuestionsWithReferencePrompts(brief.questions, brief.unclear),
+    [brief.questions, brief.unclear],
   );
 
   const handleCopy = async (key, text) => {
@@ -233,20 +246,33 @@ export function BriefWorkspace({
     <div className="mx-auto max-w-6xl px-5 sm:px-8 pt-6 pb-24 space-y-10">
       <section className="neu-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex-1 min-w-0">
-          <SoftEditable
-            value={brief.title}
-            onChange={(val) => onUpdate({ title: val })}
-            placeholder="Project title"
-            className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight -ml-2"
-          />
+          <div className="flex items-center gap-2">
+            <SoftEditable
+              inputRef={titleInputRef}
+              value={brief.title}
+              onChange={(val) => onUpdate({ title: val, titleCustomized: true })}
+              placeholder="Project title"
+              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight -ml-2"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                titleInputRef.current?.focus();
+                titleInputRef.current?.select?.();
+              }}
+              className="neu-btn inline-flex h-9 shrink-0 items-center gap-1.5 px-3 text-xs font-semibold cursor-pointer"
+              aria-label="Rename project"
+              title="Rename project"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              Rename
+            </button>
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--muted)]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[var(--teal)]" />
               {saveState === 'saving' ? 'Saving…' : 'Saved on this device'}
             </span>
-            {brief.meta?.mode === 'local' && (
-              <span>· Basic mode (add a Gemini key for smarter reading)</span>
-            )}
           </div>
         </div>
 
@@ -285,6 +311,16 @@ export function BriefWorkspace({
                 Copy Full Brief
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            aria-label="Export a print-ready client sign-off sheet"
+            className="neu-btn inline-flex h-12 items-center gap-2 px-5 text-sm font-semibold cursor-pointer"
+          >
+            <Printer className="h-4 w-4" />
+            Export Sign-Off Sheet
           </button>
         </div>
       </section>
@@ -380,6 +416,8 @@ export function BriefWorkspace({
           </p>
         </div>
       </section>
+
+      <VersionDiff brief={brief} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <section className="neu-card p-6 sm:p-7 flex flex-col">
@@ -695,44 +733,59 @@ export function BriefWorkspace({
             </button>
           </div>
 
-          <div className="space-y-3.5">
-            {brief.questions.map((q) => (
-              <div key={q.id} className="neu-inset rounded-2xl px-4 py-3 flex items-start gap-3">
-                <select
-                  value={q.priority}
-                  onChange={(e) => updateQuestion(q.id, { priority: e.target.value })}
-                  aria-label="Question priority"
-                  className="neu-raised-sm mt-1 h-8 shrink-0 rounded-xl px-2.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
-                  style={{
-                    color:
-                      q.priority === 'high'
-                        ? 'var(--hl-red-text)'
-                        : q.priority === 'low'
-                        ? 'var(--muted)'
-                        : 'var(--hl-yellow-text)',
-                  }}
-                >
-                  <option value="high">High</option>
-                  <option value="medium">Med</option>
-                  <option value="low">Low</option>
-                </select>
-                <SoftEditable
-                  value={q.text}
-                  onChange={(val) => updateQuestion(q.id, { text: val })}
-                  multiline
-                  className="text-sm leading-snug font-medium"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeQuestion(q.id)}
-                  className="rounded-xl p-2 text-[var(--muted)] hover:text-[var(--hl-red-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
-                  aria-label="Remove question"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
+          {enrichedQuestions.length > 0 && (
+            <div className="space-y-3.5">
+              {enrichedQuestions.map((q) => (
+                <div key={q.id} className="neu-inset rounded-2xl px-4 py-3 flex items-start gap-3">
+                  <select
+                    value={q.priority}
+                    onChange={(e) => updateQuestion(q.id, { priority: e.target.value })}
+                    aria-label="Question priority"
+                    className="neu-raised-sm mt-1 h-8 shrink-0 rounded-xl px-2.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+                    style={{
+                      color:
+                        q.priority === 'high'
+                          ? 'var(--hl-red-text)'
+                          : q.priority === 'low'
+                          ? 'var(--muted)'
+                          : 'var(--hl-yellow-text)',
+                    }}
+                  >
+                    <option value="high">High</option>
+                    <option value="medium">Med</option>
+                    <option value="low">Low</option>
+                  </select>
+                  <div className="flex-1 min-w-0">
+                    <SoftEditable
+                      value={q.displayText}
+                      onChange={(val) =>
+                        updateQuestion(q.id, { text: val, customEdited: true })
+                      }
+                      multiline
+                      className="text-sm leading-snug font-medium"
+                    />
+                    {q.hasReferencePrompt && (
+                      <span
+                        aria-label="Visual reference request"
+                        className="mt-1.5 ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--hl-green-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--hl-green-text)]"
+                      >
+                        <span aria-hidden="true">📎</span>
+                        <span>Reference Request</span>
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeQuestion(q.id)}
+                    className="rounded-xl p-2 text-[var(--muted)] hover:text-[var(--hl-red-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+                    aria-label="Remove question"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 
@@ -762,6 +815,7 @@ export function BriefWorkspace({
           Check Another Message
         </button>
       </div>
+
     </div>
   );
 }

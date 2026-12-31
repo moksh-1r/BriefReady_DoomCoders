@@ -1,0 +1,253 @@
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #signoff-sheet,
+  #signoff-sheet * {
+    visibility: visible;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    color: black !important;
+  }
+
+  #signoff-sheet {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    width: 100%;
+    background: white !important;
+    color: black !important;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.45;
+  }
+
+  .signoff-page-1 {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .signoff-page-2 {
+    break-inside: auto;
+  }
+
+  .signoff-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12pt;
+    padding-bottom: 10pt;
+    border-bottom: 1pt solid #000000;
+    margin-bottom: 14pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signoff-title {
+    margin: 0;
+    font-size: 17pt;
+    font-weight: 700;
+    line-height: 1.2;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .signoff-date {
+    margin: 4pt 0 0 0;
+    font-size: 9.5pt;
+  }
+
+  .signoff-readiness-box {
+    border: 1pt solid #000000;
+    padding: 6pt 10pt;
+    text-align: right;
+    flex-shrink: 0;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+
+  .signoff-readiness-locked {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .signoff-readiness-live {
+    font-size: 8.5pt;
+    margin-top: 2pt;
+    white-space: nowrap;
+  }
+
+  .signoff-section {
+    margin-bottom: 14pt;
+  }
+
+  .signoff-heading {
+    margin: 0 0 8pt 0;
+    font-size: 11.5pt;
+    font-weight: 700;
+    border-bottom: 1pt solid #000000;
+    padding-bottom: 3pt;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .signoff-empty {
+    margin: 4pt 0;
+    font-size: 9.5pt;
+    font-style: italic;
+  }
+
+  .signoff-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .signoff-checklist-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8pt;
+    padding: 6pt 8pt;
+    border: 1pt solid #000000;
+    margin-bottom: 5pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signoff-checkbox {
+    display: inline-block;
+    width: 10pt;
+    height: 10pt;
+    border: 1pt solid #000000;
+    background: white !important;
+    margin-top: 2pt;
+    flex-shrink: 0;
+  }
+
+  .signoff-item-text {
+    flex: 1;
+    min-width: 0;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .signoff-meta-list {
+    margin: 0;
+    padding-left: 14pt;
+  }
+
+  .signoff-meta-item {
+    margin-bottom: 4pt;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signoff-audit-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin-bottom: 16pt;
+    font-size: 9pt;
+  }
+
+  .signoff-audit-table th,
+  .signoff-audit-table td {
+    border: 1pt solid #000000;
+    padding: 6pt 7pt;
+    text-align: left;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .signoff-audit-table thead th {
+    font-weight: 700;
+    background: white !important;
+  }
+
+  .signoff-audit-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signoff-col-item {
+    width: 15%;
+  }
+
+  .signoff-col-v1 {
+    width: 26%;
+  }
+
+  .signoff-col-v2 {
+    width: 29%;
+  }
+
+  .signoff-col-quote {
+    width: 30%;
+  }
+
+  .signoff-approval-box {
+    border: 1pt solid #000000;
+    padding: 12pt 12pt 10pt 12pt;
+    margin-top: 12pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signoff-approval-title {
+    margin: 0 0 12pt 0;
+    font-size: 11pt;
+    font-weight: 700;
+  }
+
+  .signoff-signature-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8pt;
+    margin-bottom: 14pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signoff-signature-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .signoff-signature-label {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .signoff-signature-line {
+    flex: 1;
+    border-bottom: 1pt solid #000000;
+    height: 14pt;
+  }
+
+  .signoff-disclaimer {
+    margin-top: 14pt;
+    padding-top: 8pt;
+    border-top: 1pt solid #000000;
+    font-size: 8.5pt;
+    line-height: 1.4;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

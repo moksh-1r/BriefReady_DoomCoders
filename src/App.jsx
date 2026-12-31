@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowUpRight, Github } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Github, X } from 'lucide-react';
 import {
   clearAllBriefs,
   db,
@@ -11,6 +11,7 @@ import { Header } from './components/Header.jsx';
 import { LandingInput } from './components/LandingInput.jsx';
 import { BriefWorkspace } from './components/BriefWorkspace.jsx';
 import { SavedDrawer } from './components/SavedDrawer.jsx';
+import { deriveProjectTitle } from './utils/projectTitle.js';
 
 export default function App() {
   const [inputText, setInputText] = useState('');
@@ -23,7 +24,7 @@ export default function App() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [activeHighlightId, setActiveHighlightId] = useState(null);
   const [saveState, setSaveState] = useState('saved');
-  const [aiStatus, setAiStatus] = useState(null);
+  const [fallbackNotice, setFallbackNotice] = useState(null);
   const [theme, setTheme] = useState(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -34,6 +35,7 @@ export default function App() {
   });
 
   const saveTimerRef = useRef(null);
+  const noticeTimerRef = useRef(null);
 
   const savedBriefs = useLiveQuery(
     () => db.briefs.orderBy('updatedAt').reverse().toArray(),
@@ -70,18 +72,26 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setAiStatus(data);
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
+  }, []);
+
+  const showFallbackNoticeIfNeeded = useCallback((meta) => {
+    if (!meta?.mode || meta.mode === 'gemini') {
+      setFallbackNotice(null);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      return;
+    }
+    const message =
+      meta.notice ||
+      'Gemini API was not used for this analysis. Used the built-in offline analyzer instead.';
+    setFallbackNotice(message);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => {
+      setFallbackNotice(null);
+    }, 7000);
   }, []);
 
   const scheduleLocalSave = useCallback((record) => {
@@ -157,7 +167,8 @@ export default function App() {
             createdAt: now,
           },
         ],
-        title: data.title,
+        title: deriveProjectTitle(finalSourceText, data.title, data.meta?.mode),
+        titleCustomized: false,
         confirmed: data.confirmed || [],
         unclear: data.unclear || [],
         missing: data.missing || [],
@@ -172,6 +183,7 @@ export default function App() {
 
       await saveBriefRecord(record);
       setActiveBrief(record);
+      showFallbackNoticeIfNeeded(data.meta);
       setInputText('');
       setImages([]);
       setPdfDocs([]);
@@ -182,7 +194,7 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
-  }, [inputText, pdfDocs, images]);
+  }, [inputText, pdfDocs, images, showFallbackNoticeIfNeeded]);
 
   const handleSubmitFollowUp = useCallback(
     async ({ text, images: followImages, attachments }) => {
@@ -244,9 +256,21 @@ export default function App() {
 
         const updatedRecord = {
           ...activeBrief,
+          previousVersion: {
+            confirmed: activeBrief.confirmed || [],
+            unclear: activeBrief.unclear || [],
+            missing: activeBrief.missing || [],
+            savedAt: new Date().toISOString(),
+          },
           rawText: data.sourceText || combinedConversationText,
           conversation: updatedConversation,
-          title: data.title || activeBrief.title,
+          title: activeBrief.titleCustomized
+            ? activeBrief.title
+            : deriveProjectTitle(
+                data.sourceText || combinedConversationText,
+                data.title || activeBrief.title,
+                data.meta?.mode,
+              ),
           confirmed: data.confirmed || [],
           unclear: data.unclear || [],
           missing: data.missing || [],
@@ -260,6 +284,7 @@ export default function App() {
 
         await saveBriefRecord(updatedRecord);
         setActiveBrief(updatedRecord);
+        showFallbackNoticeIfNeeded(data.meta);
         setActiveHighlightId(null);
         setSaveState('saved');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -271,7 +296,7 @@ export default function App() {
         setIsUpdatingFollowUp(false);
       }
     },
-    [activeBrief],
+    [activeBrief, showFallbackNoticeIfNeeded],
   );
 
   const handleUpdateBrief = useCallback(
@@ -307,6 +332,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const handleRenameBrief = useCallback(async (id, newTitle) => {
+    const cleaned = String(newTitle || '').trim();
+    if (!cleaned) return;
+    const target = await db.briefs.get(id);
+    if (target) {
+      const updated = { ...target, title: cleaned, titleCustomized: true };
+      await saveBriefRecord(updated);
+    }
+    setActiveBrief((prev) =>
+      prev?.id === id
+        ? { ...prev, title: cleaned, titleCustomized: true, updatedAt: new Date().toISOString() }
+        : prev,
+    );
+  }, []);
+
   const handleDeleteSavedBrief = useCallback(async (id) => {
     await deleteBriefRecord(id);
     setActiveBrief((prev) => (prev?.id === id ? null : prev));
@@ -332,12 +372,35 @@ export default function App() {
       <Header
         savedCount={savedBriefs?.length || 0}
         hasActiveBrief={Boolean(activeBrief)}
-        aiStatus={aiStatus}
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onOpenSaved={() => setIsDrawerOpen(true)}
         onNewBrief={handleNewBrief}
       />
+
+      {fallbackNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl border border-amber-400/50 bg-slate-900/95 px-4 py-3 text-slate-100 shadow-[0_12px_32px_rgba(15,23,42,0.65)] backdrop-blur-md flex items-start gap-3"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+          <p className="flex-1 text-xs sm:text-sm leading-snug break-words">
+            {fallbackNotice}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+              setFallbackNotice(null);
+            }}
+            aria-label="Dismiss analyzer notice"
+            className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <main>
         {!activeBrief ? (
@@ -412,6 +475,7 @@ export default function App() {
         activeBriefId={activeBrief?.id}
         onClose={() => setIsDrawerOpen(false)}
         onSelect={handleOpenSavedBrief}
+        onRename={handleRenameBrief}
         onDelete={handleDeleteSavedBrief}
         onClearAll={handleClearAll}
       />

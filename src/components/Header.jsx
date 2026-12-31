@@ -4,7 +4,6 @@ import { Bookmark, Menu, Moon, Plus, Sun, X } from 'lucide-react';
 export function Header({
   savedCount,
   hasActiveBrief,
-  aiStatus,
   theme,
   onToggleTheme,
   onOpenSaved,
@@ -43,25 +42,6 @@ export function Header({
         </button>
 
         <div className="hidden md:flex items-center gap-4">
-          {aiStatus && (
-            <span
-              className="neu-inset-sm inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[var(--muted)]"
-              title={
-                aiStatus.aiConfigured
-                  ? `Connected to ${aiStatus.model}`
-                  : 'Running offline helper until Gemini API key is added'
-              }
-            >
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{
-                  backgroundColor: aiStatus.aiConfigured ? 'var(--teal)' : 'var(--accent)',
-                }}
-              />
-              {aiStatus.aiConfigured ? 'AI Ready' : 'Basic Mode'}
-            </span>
-          )}
-
           {hasActiveBrief && (
             <button
               type="button"
@@ -155,17 +135,6 @@ export function Header({
               <Bookmark className="h-4 w-4 text-[var(--accent-text)]" />
               Saved Briefs ({savedCount})
             </button>
-            {aiStatus && (
-              <div className="neu-inset-sm flex items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-medium text-[var(--muted)]">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{
-                    backgroundColor: aiStatus.aiConfigured ? 'var(--teal)' : 'var(--accent)',
-                  }}
-                />
-                {aiStatus.aiConfigured ? 'Gemini AI Connected' : 'Basic Mode (no API key yet)'}
-              </div>
-            )}
           </div>
         </div>
       )}
