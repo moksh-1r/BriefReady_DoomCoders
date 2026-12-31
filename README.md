@@ -3,7 +3,7 @@
 **Team:** Doom Coders (built for **MeetAndHack**)  
 **Repository:** [github.com/moksh-1r/BriefReady_DoomCoders](https://github.com/moksh-1r/BriefReady_DoomCoders)
 
-**Deployed Website:** [BriefReady](briefready-doomcoders.vercel.app)
+**Deployed Website:** [BriefReady](https://briefready-doomcoders.vercel.app/)
 > Freelancers and small teams often receive vague requests like *"Build a modern website quickly."* Guessing missing details leads to unpaid rework and misaligned expectations. **BriefReady** turns pasted chats, emails, PDFs, or screenshots into clear, editable project briefs — without silently inventing facts.
 
 ---
