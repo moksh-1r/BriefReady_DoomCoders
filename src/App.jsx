@@ -1,0 +1,420 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ArrowUpRight, Github } from 'lucide-react';
+import {
+  clearAllBriefs,
+  db,
+  deleteBriefRecord,
+  saveBriefRecord,
+} from './db/briefsDb.js';
+import { Header } from './components/Header.jsx';
+import { LandingInput } from './components/LandingInput.jsx';
+import { BriefWorkspace } from './components/BriefWorkspace.jsx';
+import { SavedDrawer } from './components/SavedDrawer.jsx';
+
+export default function App() {
+  const [inputText, setInputText] = useState('');
+  const [images, setImages] = useState([]);
+  const [pdfDocs, setPdfDocs] = useState([]);
+  const [activeBrief, setActiveBrief] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isUpdatingFollowUp, setIsUpdatingFollowUp] = useState(false);
+  const [error, setError] = useState('');
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [activeHighlightId, setActiveHighlightId] = useState(null);
+  const [saveState, setSaveState] = useState('saved');
+  const [aiStatus, setAiStatus] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      const saved = localStorage.getItem('briefready-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {}
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+
+  const saveTimerRef = useRef(null);
+
+  const savedBriefs = useLiveQuery(
+    () => db.briefs.orderBy('updatedAt').reverse().toArray(),
+    [],
+    [],
+  );
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#23272f' : '#E0E5EC');
+  }, [theme]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e) => {
+      try {
+        if (localStorage.getItem('briefready-theme')) return;
+      } catch {}
+      setTheme(e.matches ? 'dark' : 'light');
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('briefready-theme', next);
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setAiStatus(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  const scheduleLocalSave = useCallback((record) => {
+    setSaveState('saving');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      try {
+        await saveBriefRecord(record);
+        setSaveState('saved');
+      } catch (err) {
+        console.error('Local save failed:', err);
+      }
+    }, 250);
+  }, []);
+
+  const handleAnalyze = useCallback(async () => {
+    const combinedText = [
+      inputText.trim(),
+      ...pdfDocs.map((doc) => `[PDF: ${doc.name}]\n${doc.text}`),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+      .trim();
+
+    if (combinedText.length < 3 && images.length === 0) {
+      setError('Please paste a message, upload a PDF, or attach an image.');
+      return;
+    }
+
+    setError('');
+    setIsLoading(true);
+    setActiveHighlightId(null);
+
+    try {
+      const payloadImages = images.map(({ mimeType, data, name }) => ({
+        mimeType,
+        data,
+        name,
+      }));
+
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: combinedText, images: payloadImages }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not check this message. Please try again.');
+      }
+
+      const attachments = [
+        ...pdfDocs.map((d) => ({ name: d.name, kind: 'pdf' })),
+        ...images.map((i) => ({ name: i.name, kind: 'image' })),
+      ];
+
+      const finalSourceText = data.sourceText || combinedText;
+      const now = new Date().toISOString();
+      const id = `brief-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const record = {
+        id,
+        rawText: finalSourceText,
+        conversation: [
+          {
+            id: `msg-${Date.now().toString(36)}`,
+            label: 'Original message',
+            text: data.extractedText
+              ? combinedText
+                ? `${combinedText}\n\n[From image]\n${data.extractedText}`
+                : data.extractedText
+              : combinedText,
+            attachments,
+            createdAt: now,
+          },
+        ],
+        title: data.title,
+        confirmed: data.confirmed || [],
+        unclear: data.unclear || [],
+        missing: data.missing || [],
+        deliverables: data.deliverables || [],
+        questions: data.questions || [],
+        draftBrief: data.draftBrief || {},
+        stats: data.stats || {},
+        meta: data.meta || {},
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await saveBriefRecord(record);
+      setActiveBrief(record);
+      setInputText('');
+      setImages([]);
+      setPdfDocs([]);
+      setSaveState('saved');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(err?.message || 'Something went wrong while checking the message.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [inputText, pdfDocs, images]);
+
+  const handleSubmitFollowUp = useCallback(
+    async ({ text, images: followImages, attachments }) => {
+      if (!activeBrief) return false;
+      setIsUpdatingFollowUp(true);
+      setError('');
+
+      try {
+        const existingConversation = activeBrief.conversation?.length
+          ? activeBrief.conversation
+          : [
+              {
+                id: 'init',
+                label: 'Original message',
+                text: activeBrief.rawText,
+                attachments: [],
+                createdAt: activeBrief.createdAt,
+              },
+            ];
+
+        const nextNumber = existingConversation.length;
+        const followLabel = `Follow-up #${nextNumber}`;
+
+        const combinedConversationText = [
+          ...existingConversation.map((m) => `[${m.label}]\n${m.text}`),
+          text ? `[${followLabel}]\n${text}` : `[${followLabel}]\n(See attached image)`,
+        ].join('\n\n');
+
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: combinedConversationText,
+            images: followImages,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not apply follow-up. Please try again.');
+        }
+
+        const entryText = data.extractedText
+          ? text
+            ? `${text}\n\n[From image]\n${data.extractedText}`
+            : data.extractedText
+          : text;
+
+        const updatedConversation = [
+          ...existingConversation,
+          {
+            id: `msg-${Date.now().toString(36)}`,
+            label: followLabel,
+            text: entryText,
+            attachments,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+
+        const updatedRecord = {
+          ...activeBrief,
+          rawText: data.sourceText || combinedConversationText,
+          conversation: updatedConversation,
+          title: data.title || activeBrief.title,
+          confirmed: data.confirmed || [],
+          unclear: data.unclear || [],
+          missing: data.missing || [],
+          deliverables: data.deliverables || [],
+          questions: data.questions || [],
+          draftBrief: data.draftBrief || {},
+          stats: data.stats || {},
+          meta: data.meta || {},
+          updatedAt: new Date().toISOString(),
+        };
+
+        await saveBriefRecord(updatedRecord);
+        setActiveBrief(updatedRecord);
+        setActiveHighlightId(null);
+        setSaveState('saved');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return true;
+      } catch (err) {
+        setError(err?.message || 'Could not update the brief with that follow-up.');
+        return false;
+      } finally {
+        setIsUpdatingFollowUp(false);
+      }
+    },
+    [activeBrief],
+  );
+
+  const handleUpdateBrief = useCallback(
+    (patch) => {
+      setActiveBrief((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, ...patch, updatedAt: new Date().toISOString() };
+        scheduleLocalSave(next);
+        return next;
+      });
+    },
+    [scheduleLocalSave],
+  );
+
+  const handleSelectHighlight = useCallback((id) => {
+    setActiveHighlightId((prev) => (prev === id ? null : id));
+    const el = document.querySelector(`[data-hl-id="${id}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, []);
+
+  const handleSelectSample = useCallback((sampleText) => {
+    setInputText(sampleText);
+    setError('');
+  }, []);
+
+  const handleOpenSavedBrief = useCallback((item) => {
+    setActiveBrief(item);
+    setActiveHighlightId(null);
+    setIsDrawerOpen(false);
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleDeleteSavedBrief = useCallback(async (id) => {
+    await deleteBriefRecord(id);
+    setActiveBrief((prev) => (prev?.id === id ? null : prev));
+  }, []);
+
+  const handleClearAll = useCallback(async () => {
+    await clearAllBriefs();
+    setActiveBrief(null);
+    setIsDrawerOpen(false);
+  }, []);
+
+  const handleNewBrief = useCallback(() => {
+    setActiveBrief(null);
+    setActiveHighlightId(null);
+    setImages([]);
+    setPdfDocs([]);
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[var(--clay)] text-[var(--fg)] transition-colors duration-300">
+      <Header
+        savedCount={savedBriefs?.length || 0}
+        hasActiveBrief={Boolean(activeBrief)}
+        aiStatus={aiStatus}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onOpenSaved={() => setIsDrawerOpen(true)}
+        onNewBrief={handleNewBrief}
+      />
+
+      <main>
+        {!activeBrief ? (
+          <LandingInput
+            value={inputText}
+            onChange={(val) => {
+              setInputText(val);
+              if (error) setError('');
+            }}
+            onSubmit={handleAnalyze}
+            onSelectSample={handleSelectSample}
+            images={images}
+            pdfDocs={pdfDocs}
+            onAddPdf={(doc) => setPdfDocs((prev) => [...prev, doc])}
+            onRemovePdf={(id) => setPdfDocs((prev) => prev.filter((d) => d.id !== id))}
+            onAddImages={(imgs) => setImages((prev) => [...prev, ...imgs])}
+            onRemoveImage={(id) => setImages((prev) => prev.filter((i) => i.id !== id))}
+            isLoading={isLoading}
+            error={error}
+            onError={setError}
+          />
+        ) : (
+          <BriefWorkspace
+            brief={activeBrief}
+            onUpdate={handleUpdateBrief}
+            activeHighlightId={activeHighlightId}
+            onSelectHighlight={handleSelectHighlight}
+            saveState={saveState}
+            onAnalyzeAnother={handleNewBrief}
+            isUpdatingFollowUp={isUpdatingFollowUp}
+            onSubmitFollowUp={handleSubmitFollowUp}
+          />
+        )}
+      </main>
+
+      <footer className="mx-auto max-w-7xl px-5 sm:px-8 pb-12 pt-4 space-y-8">
+        <div className="neu-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-start gap-4">
+            <span className="neu-inset-deep flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+              <Github className="h-6 w-6 text-[var(--fg)]" />
+            </span>
+            <div>
+              <h2 className="font-display text-lg font-bold tracking-tight text-[var(--fg)]">
+                Open Source on GitHub
+              </h2>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Explore the source code, report issues, or inspect our zero-assumption brief pipeline.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="https://github.com/moksh-1r/BriefReady_DoomCoders"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="neu-btn inline-flex h-12 shrink-0 items-center justify-center gap-2 px-6 text-sm font-semibold text-[var(--fg)]"
+          >
+            <Github className="h-4 w-4 text-[var(--accent-text)]" />
+            View on GitHub
+            <ArrowUpRight className="h-4 w-4" />
+          </a>
+        </div>
+
+        <p className="text-center text-xs font-medium text-[var(--muted)]">
+          BriefReady · Built by Doom Coders for MeetAndHack · Your briefs are stored only on your device
+        </p>
+      </footer>
+
+      <SavedDrawer
+        isOpen={isDrawerOpen}
+        briefs={savedBriefs || []}
+        activeBriefId={activeBrief?.id}
+        onClose={() => setIsDrawerOpen(false)}
+        onSelect={handleOpenSavedBrief}
+        onDelete={handleDeleteSavedBrief}
+        onClearAll={handleClearAll}
+      />
+    </div>
+  );
+}

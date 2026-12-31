@@ -1,0 +1,12 @@
+# BriefReady
+
+> BriefReady is a local-first web tool built by Doom Coders for MeetAndHack that turns vague client chats, emails, PDFs, and screenshots into clear, editable project briefs.
+
+## Features
+- [BriefReady Workspace](/) : Paste a message, upload a selectable-text PDF, or attach an image to separate confirmed requirements (green), unclear wording (yellow), and missing decisions (red).
+- Verbatim Quote Verification : Ensures every confirmed or unclear claim quotes exact text from the original request before rendering.
+- Follow-Up Conversation Thread : Add client replies, extra notes, PDFs, or images to re-analyze the entire conversation and resolve open gaps.
+- Local-First Privacy : Briefs are auto-saved in browser IndexedDB with zero server database retention.
+
+## Attribution
+- Built by Doom Coders for MeetAndHack.
