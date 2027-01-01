@@ -10,25 +10,31 @@
     color: black !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
-  body * {
-    visibility: hidden;
+  body > *:not(#signoff-sheet) {
+    display: none !important;
   }
 
   #signoff-sheet,
   #signoff-sheet * {
-    visibility: visible;
+    visibility: visible !important;
     box-shadow: none !important;
     text-shadow: none !important;
     color: black !important;
   }
 
   #signoff-sheet {
-    position: absolute;
-    inset: 0;
-    padding: 0;
-    width: 100%;
+    display: block !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
     background: white !important;
     color: black !important;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -42,6 +48,9 @@
   }
 
   .signoff-page-2 {
+    break-before: auto;
+    break-after: auto;
+    page-break-after: auto;
     break-inside: auto;
   }
 

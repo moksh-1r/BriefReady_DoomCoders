@@ -13,7 +13,9 @@ Your #1 rule is ZERO SILENT ASSUMPTIONS:
   3. "missing": Important decisions still absent from the full conversation (pages/scope, features, content ownership, target deadline, budget, hosting/maintenance, target audience, definition of done).
 - "deliverables": Grounded checklist items based only on confirmed facts or clearly marked "(To be confirmed)".
 - "questions": Polite, concise, copy-ready follow-up questions ordered by priority (high, medium, low) ONLY for items that are still unclear or missing.
-- "draftBrief": Concise summary fields. Use "To be confirmed" verbatim for any field not explicitly confirmed in the conversation.`;
+- "draftBrief": Concise summary fields. Use "To be confirmed" verbatim for any field not explicitly confirmed in the conversation.
+
+LANGUAGE RULE: Analyze the user's input in its exact original language (e.g., Hindi, Marathi, English). Extract quotes, classify items, and generate the brief content in that exact same language. Do NOT translate the client's original words, quotes, or your generated brief into English. However, keep the structural JSON keys, enum values ("confirmed", "tbc", "high", "medium", "low"), and your internal logic in English. If the input is in Hindi, the output content must be in Hindi.`;
 
 const RESPONSE_SCHEMA = {
   type: Type.OBJECT,

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { calculateReadiness } from '../utils/readinessScore.js';
 import './SignOffSheet.css';
 
@@ -69,7 +70,7 @@ export function SignOffSheet({ brief, diff }) {
 
   const auditRows = buildAuditRows(diff);
 
-  return (
+  const sheet = (
     <div id="signoff-sheet" className="hidden print:block">
       <div className="signoff-page-1">
         <header className="signoff-header">
@@ -189,4 +190,10 @@ export function SignOffSheet({ brief, diff }) {
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(sheet, document.body);
 }
